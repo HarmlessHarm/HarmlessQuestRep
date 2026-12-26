@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.2.0
+## 1.1.1
 
-- Forever: reputation, with amounts, is now part of the rewards when you open a quest in the quest log, and in the game's own quest giver window.
+- Forever: reputation, with amounts, is now part of the rewards when you open a quest in the quest log, and in the game's own quest giver window. Long rewards scroll along with the text.
 - Forever: the tags in the quest log are gone, because the list next to the map has little room for them. Pointing at a quest still shows its reputation.
 
 ## 1.1.0

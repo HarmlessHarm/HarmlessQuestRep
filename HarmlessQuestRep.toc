@@ -2,7 +2,7 @@
 ## Title: Harmless Quest Rep Rewards
 ## Notes: Shows which reputation a quest gives, in your quest log, tooltips and chat. Type /qr for options.
 ## Author: HarmlessHarm
-## Version: 1.2.0
+## Version: 1.1.1
 ## IconTexture: Interface\AddOns\HarmlessQuestRep\Icon
 ## Dependencies: QuestieDB
 ## OptionalDeps: Questie, QuestLogEx
