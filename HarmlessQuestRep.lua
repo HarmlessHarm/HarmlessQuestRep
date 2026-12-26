@@ -31,7 +31,7 @@ end)
 local function ShowHelp()
     print("Harmless Quest Rep Rewards")
     print("- /qr tooltip turns reputation in tooltips on or off")
-    print("- /qr taglength 5 shows 5 letters of the faction name in the quest log")
+    print("- /qr taglength 5 shows 5 letters of the faction name in tags")
     print("- /qr taglength 0 shows the whole faction name")
 end
 
@@ -47,7 +47,7 @@ SlashCmdList["QREP"] = function(input)
         local length = tonumber(value)
         if length then
             QRepDB.FACTION_LENGTH = math.max(0, math.floor(length))
-            ns.RefreshQuestLog()
+            if ns.RefreshQuestLog then ns.RefreshQuestLog() end
         else
             print("Give a number, for example /qr taglength 5")
         end

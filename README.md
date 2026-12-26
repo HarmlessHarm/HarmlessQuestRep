@@ -2,7 +2,8 @@
 
 A World of Warcraft addon that shows which reputation your quests give. It works in Forever, Classic Era (also Hardcore and Season of Discovery), Burning Crusade Classic, Wrath (Titan Reforged) and Mists of Pandaria Classic.
 
-- **Quest log:** a short tag behind each quest, such as `[Sto]` for Stormwind. A `+` means the quest changes more than one reputation. The smaller share that friendly factions get, such as Ironforge with Stormwind, doesn't count for the `+`.
+- **Quest rewards (Forever):** all reputation, with amounts, below the other rewards when you open a quest in the quest log or in the game's quest giver window.
+- **Quest log (Classic versions):** a short tag behind each quest, such as `[Sto]` for Stormwind. A `+` means the quest changes more than one reputation. The smaller share that friendly factions get, such as Ironforge with Stormwind, doesn't count for the `+`.
 - **Tooltips:** all reputation, with amounts, when you point at a quest in the quest log or click a quest link in chat. With [Questie](https://www.curseforge.com/wow/addons/questie), its quest names get the tag too.
 - **Chat:** the reputation is printed when you're offered a quest and when you can hand it in.
 

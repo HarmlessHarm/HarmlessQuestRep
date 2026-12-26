@@ -48,33 +48,101 @@ function GetLibQuestieDB(contract, name)
              Enum = { factionIDs = { IRONFORGE = 47, GADGETZAN = 369, ARGENT_DAWN = 529, KIRIN_TOR_FOREVER = 2740 } } }
 end
 
--- The quest log, as far as Blizzard's QuestLogQuests_Update touches the parts we use.
-local function Text()
-    local t = { shown = false, max = 0, lines = 1 }
-    function t:SetText(s) self.text = s end
-    function t:GetText() return self.text end
-    function t:SetShown(s) self.shown = s end
-    function t:IsShown() return self.shown end
-    function t:SetMaxLines(n) self.max = n end
-    function t:GetNumLines() return self.lines end
-    function t:SetPoint(_, to) self.right = to end
-    return t
+-- The rewards of a quest, as far as Blizzard's QuestInfo_Display touches the parts we use.
+REPUTATION = "Reputation"
+local function Widget(parent)
+    local w = { shown = true, height = 12, width = 285, children = {}, regions = {}, points = {}, parent = parent }
+    function w:Show() self.shown = true end
+    function w:Hide() self.shown = false end
+    function w:SetShown(s) assert(type(s) == "boolean") self.shown = s end
+    function w:IsShown() return self.shown end
+    function w:SetHeight(h) self.height = h end
+    function w:GetHeight() return self.height end
+    function w:SetWidth(n) self.width = n end
+    function w:GetWidth() return self.width end
+    function w:ClearAllPoints() self.points = {} end
+    function w:SetPoint(point, ...) self.points[point] = { ... } end
+    function w:GetPoint() local p = self.points.TOPLEFT return "TOPLEFT", p[1], p[2], p[3], p[4] end
+    function w:SetParent(p) self.parent = p end
+    function w:GetParent() return self.parent end
+    function w:GetChildren() return unpack(self.children) end
+    function w:GetRegions() return unpack(self.regions) end
+    function w:CreateFontString() local r = Widget(self) self.regions[#self.regions + 1] = r return r end
+    function w:SetText(s) self.text = s end
+    function w:SetTexture() end
+    function w:SetFontObject(f) self.font = f end
+    function w:GetFontObject() return self.font end
+    function w:SetTextColor(...) self.color = { ... } end
+    function w:GetTextColor() return unpack(self.color) end
+    function w:EnableMouse(on) self.mouse = on end
+    return w
 end
-buttons = { { Text = Text(), TagText = Text() }, { Text = Text(), TagText = Text() } }
-QuestScrollFrame = { titleFramePool = { EnumerateActive = function() return pairs(active) end } }
-QuestMapFrame = { ResetLayoutIndex = function() end }
-function QuestLogQuests_Update()
-    active = {}
-    QuestMapFrame:ResetLayoutIndex()
-    for i, quest in ipairs(log) do
-        local b = buttons[i]
-        assert(b.Text.max == 0, "title limit was not cleared before Blizzard measures")
-        b.questID = quest[1]
-        b.TagText:SetShown(quest[2] ~= nil)
-        if quest[2] then b.TagText:SetText(quest[2]) end
-        b.Text:SetPoint("RIGHT", "storyline")
-        active[b] = true
+TEMPLATE_HEIGHTS = { SmallItemButtonTemplate = 30, LargeItemButtonTemplate = 41 }
+function CreateReal(kind, name, parent, template)
+    local w = Widget(parent)
+    parent.children[#parent.children + 1] = w
+    if template then
+        w.height = assert(TEMPLATE_HEIGHTS[template], template)
+        w.Name, w.Icon = Widget(w), Widget(w)
     end
+    return w
+end
+local eventCreate = CreateFrame
+function CreateFrame(kind, name, parent, ...)
+    if parent then return CreateReal(kind, name, parent, ...) end
+    return eventCreate()
+end
+local function RewardsFrame(headerHeight)
+    local f = Widget()
+    f.shown = false
+    f.Header, f.ItemReceiveText, f.XPFrame = f:CreateFontString(), f:CreateFontString(), CreateReal("Button", nil, f)
+    f.Header.height = headerHeight
+    f.ItemReceiveText.font, f.ItemReceiveText.color = "font", { 0.9, 0.8, 0.7 }
+    return f
+end
+MapQuestInfoRewardsFrame, QuestInfoRewardsFrame = RewardsFrame(1), RewardsFrame(18)
+QuestInfoFrame, QuestInfoSpacerFrame, description = {}, Widget(), Widget()
+QUEST_TEMPLATE_MAP_DETAILS, QUEST_TEMPLATE_MAP_REWARDS = { questLog = true }, { questLog = true, map = true }
+QUEST_TEMPLATE_DETAIL = {}
+C_QuestLog = { GetSelectedQuest = function() return selectedQuest end }
+xp = {} -- quests that give experience, which is all the game's own rewards here
+function QuestInfo_Display(template, parent)
+    local f = template.map and MapQuestInfoRewardsFrame or QuestInfoRewardsFrame
+    QuestInfoFrame.questLog, QuestInfoFrame.rewardsFrame = template.questLog, f
+    if template == QUEST_TEMPLATE_MAP_DETAILS then MapQuestInfoRewardsFrame:Hide() return end
+    local last = description
+    if xp[template.questLog and selectedQuest or currentQuest] then
+        f.ItemReceiveText:Show() f.XPFrame:Show() f:Show()
+        f:SetHeight(60)
+        f:SetParent(parent) f:ClearAllPoints() f:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -15)
+        last = f.XPFrame
+    else
+        f:Hide()
+    end
+    if not template.map then
+        QuestInfoSpacerFrame:ClearAllPoints()
+        QuestInfoSpacerFrame:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -20)
+    end
+end
+area = { Label = Widget() }
+QuestMapFrame = { DetailsFrame = { RewardsFrameContainer = { RewardsFrame = area } } }
+function QuestMapFrame.DetailsFrame:SetRewardsHeight(height) area.height = height area.Label:SetShown(xp[selectedQuest] ~= nil) end
+function OpenQuest(id)
+    selectedQuest = id
+    QuestInfo_Display(QUEST_TEMPLATE_MAP_DETAILS, {})
+    QuestInfo_Display(QUEST_TEMPLATE_MAP_REWARDS, area)
+    local f = MapQuestInfoRewardsFrame
+    QuestMapFrame.DetailsFrame:SetRewardsHeight(f:IsShown() and f:GetHeight() + 62 or 59)
+end
+-- What our part of a rewards frame shows.
+function Shown(f)
+    local block = f.children[#f.children]
+    if not f.shown or not block.shown then return "" end
+    local list = { block.regions[1].text }
+    for _, tile in ipairs(block.children) do
+        if tile.shown then list[#list + 1] = tile.Name.text end
+    end
+    return table.concat(list, "|"), block
 end
 
 function Tooltip()
@@ -96,7 +164,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) assert(kind == 
 # Classic: only what exists there, so using a Forever function fails.
 CLASSIC = r"""
 C_Reputation, EventRegistry, TooltipDataProcessor, issecretvalue = nil
-QuestScrollFrame, QuestMapFrame, QuestLogQuests_Update = nil
+MapQuestInfoRewardsFrame, QuestInfoRewardsFrame, QuestMapFrame, QuestInfo_Display = nil
 function GetFactionInfoByID(id) return known[id] end
 function GameTooltip_SetDefaultAnchor(t, owner) t.owner = owner end
 ItemRefTooltip = Tooltip()
@@ -212,20 +280,59 @@ def test_tags():
     assert ns.GetTag(1) == "Stormwind" and ns.GetTag(5) == "Örder"
 
 
-def test_quest_log():
+def test_rewards_on_map():
     lua, _ = load()
     lua.execute("""
-        log = { { 1, "(Elite)" }, { 2 } }
-        QuestLogQuests_Update() QuestLogQuests_Update()
-        local a, b = buttons[1], buttons[2]
-        assert(a.TagText.text == "(Elite) [Sto]" and a.Text.right == a.TagText and a.Text.max == 1)
-        assert(b.TagText.text == "[Boo+]" and b.TagText.shown)
-        SlashCmdList.QREP("taglength 5")
-        assert(a.TagText.text == "(Elite) [Storm]" and b.TagText.text == "[Booty+]")
-        log = { { 4, "(Elite)" }, { 4 } }           -- the same buttons, now for quests without reputation
-        QuestLogQuests_Update()
-        assert(a.TagText.text == "(Elite)" and a.TagText.shown and a.Text.right == "storyline")
-        assert(not b.TagText.shown and b.Text.max == 0)
+        local f = MapQuestInfoRewardsFrame
+        xp = { [1] = true, [2] = true, [4] = true }
+        for _ = 1, 2 do -- opening it again must not add up
+            OpenQuest(1)
+            local text, block = Shown(f)
+            assert(text == "Reputation:|+100 Stormwind|+25 Ironforge|+25 Darnassus", text)
+            assert(block.height == 12 + 5 + 2 * 30 + 2 and block.points.TOPLEFT[2] == -65, block.height)
+            assert(f.height == 60 + 5 + block.height and area.height == f.height + 62)
+        end
+        OpenQuest(4) assert(Shown(f) == "" and f.shown and f.height == 60)
+        OpenQuest(2)
+        local text, block = Shown(f)
+        assert(text == "Reputation:|+100 Booty Bay|+50 Gadgetzan|-500 Bloodsail Buccaneers", text)
+        assert(block.children[3].Name.color[2] == 0.3 and block.children[1].Name.color[2] == 1)
+        -- Only reputation: the game hides the frame, with the last quest's rewards still in it.
+        OpenQuest(3)
+        assert(Shown(f) == "Reputation:|+10 Argent Dawn|+6 Kirin Tor")
+        assert(not f.XPFrame.shown and not f.ItemReceiveText.shown and f.parent == area and f.points.TOPLEFT[4] == -52)
+        assert(area.Label.shown and area.height == 1 + 5 + 12 + 5 + 30 + 62)
+        -- Nothing at all.
+        xp = {} OpenQuest(4) assert(not f.shown and not area.Label.shown and area.height == 59)
+        xp = { [1] = true } OpenQuest(1) assert(f.XPFrame.shown and f.height == 60 + 5 + 79)
+    """)
+
+
+def test_rewards_with_restyling_addon():
+    lua, _ = load()
+    lua.execute("""
+        xp = { [1] = true }
+        hooksecurefunc("QuestInfo_Display", function() MapQuestInfoRewardsFrame:SetHeight(40) end)
+        OpenQuest(1)
+        local _, block = Shown(MapQuestInfoRewardsFrame)
+        assert(MapQuestInfoRewardsFrame.height == 40 + 5 + 79 and block.points.TOPLEFT[2] == -45)
+    """)
+
+
+def test_rewards_at_quest_giver():
+    lua, _ = load()
+    lua.execute("""
+        local f, parent = QuestInfoRewardsFrame, {}
+        xp = { [5] = true }
+        currentQuest = 5 QuestInfo_Display(QUEST_TEMPLATE_DETAIL, parent)
+        local text, block = Shown(f)
+        assert(text == "Reputation:|+50 The Örder" and block.height == 12 + 5 + 41, text)
+        assert(QuestInfoSpacerFrame.points.TOPLEFT[1] == block)
+        currentQuest = 3 QuestInfo_Display(QUEST_TEMPLATE_DETAIL, parent)
+        assert(Shown(f) == "Reputation:|+10 Argent Dawn|+6 Kirin Tor" and f.Header.shown)
+        assert(f.parent == parent and f.points.TOPLEFT[1] == description and QuestInfoSpacerFrame.points.TOPLEFT[1] == block)
+        currentQuest = 4 QuestInfo_Display(QUEST_TEMPLATE_DETAIL, parent)
+        assert(not f.shown and QuestInfoSpacerFrame.points.TOPLEFT[1] == description)
     """)
 
 
