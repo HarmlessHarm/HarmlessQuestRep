@@ -1,12 +1,12 @@
 # Harmless Quest Rep Rewards
 
-A World of Warcraft Forever addon that shows which reputation your quests give.
+A World of Warcraft addon that shows which reputation your quests give. It works in Forever, Classic Era (also Hardcore and Season of Discovery), Burning Crusade Classic, Wrath (Titan Reforged) and Mists of Pandaria Classic.
 
 - **Quest log:** a short tag behind each quest, such as `[Sto]` for Stormwind. A `+` means the quest changes more than one reputation. The smaller share that friendly factions get, such as Ironforge with Stormwind, doesn't count for the `+`.
 - **Tooltips:** all reputation, with amounts, when you point at a quest in the quest log or click a quest link in chat. With [Questie](https://www.curseforge.com/wow/addons/questie), its quest names get the tag too.
 - **Chat:** the reputation is printed when you're offered a quest and when you can hand it in.
 
-Amounts don't include bonuses, such as the one from Legacy perks.
+Amounts don't include bonuses, such as those from Legacy perks or the human racial.
 
 It needs [QuestieDB](https://www.curseforge.com/wow/addons/questiedb), which you already have if you use Questie.
 

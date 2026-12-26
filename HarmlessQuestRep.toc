@@ -1,14 +1,15 @@
-## Interface: 16001
+## Interface: 11508, 11509, 16001, 20506, 38002, 50503, 50504
 ## Title: Harmless Quest Rep Rewards
 ## Notes: Shows which reputation a quest gives, in your quest log, tooltips and chat. Type /qr for options.
 ## Author: HarmlessHarm
-## Version: 1.0.0
+## Version: 1.1.0
 ## IconTexture: Interface\AddOns\HarmlessQuestRep\Icon
 ## Dependencies: QuestieDB
-## OptionalDeps: Questie
+## OptionalDeps: Questie, QuestLogEx
 ## SavedVariablesPerCharacter: QRepDB
 
 Reputation.lua
-QuestLog.lua
+QuestLogForever.lua
+QuestLogClassic.lua
 Tooltips.lua
 HarmlessQuestRep.lua

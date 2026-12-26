@@ -28,6 +28,9 @@ function CreateFrame()
 end
 function Fire(event, ...) if eventFrame.events[event] then eventFrame.run(eventFrame, event, ...) end end
 
+function GetBuildInfo() return "", "", "", version end
+version = 16001
+
 known = { [72] = "Stormwind", [69] = "Darnassus", [21] = "Booty Bay", [87] = "Bloodsail Buccaneers", [59] = "The Örder", [469] = "Alliance" }
 C_Reputation = { GetFactionDataByID = function(id) return known[id] and { name = known[id] } end }
 rewards = {
@@ -78,13 +81,99 @@ function Tooltip()
     local t = { lines = {}, shows = 0 }
     function t:AddLine(s) self.lines[#self.lines + 1] = s end
     function t:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end
-    function t:Show() self.shows = self.shows + 1 end
+    function t:Show() self.shows = self.shows + 1 self.shown = true end
+    function t:IsShown() return self.shown end
+    function t:IsOwned(b) return self.owner == b end
+    function t:SetText(s) self.lines = { s } end
     return t
 end
 GameTooltip = Tooltip()
 EventRegistry = { RegisterCallback = function(_, event, fn, owner)
     assert(event == "QuestMapLogTitleButton.OnEnter") onEnter = function(...) fn(owner, ...) end end }
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) assert(kind == 23) postCall = fn end }
+"""
+
+# Classic: only what exists there, so using a Forever function fails.
+CLASSIC = r"""
+C_Reputation, EventRegistry, TooltipDataProcessor, issecretvalue = nil
+QuestScrollFrame, QuestMapFrame, QuestLogQuests_Update = nil
+function GetFactionInfoByID(id) return known[id] end
+function GameTooltip_SetDefaultAnchor(t, owner) t.owner = owner end
+ItemRefTooltip = Tooltip()
+function ItemRefTooltip:SetHyperlink() self.shown = not self.shown end
+function GetQuestLogTitle(i)
+    local q = log[i]
+    if q then return q.title, 1, nil, q.header, nil, nil, 1, q.id end
+end
+offset = 0
+local function Widget(text)
+    local w = { text = text, shown = true }
+    function w:SetText(s) self.text = s end
+    function w:GetText() return self.text end
+    function w:GetWidth() return self.width or 10 * #(self.text or "") end
+    function w:SetWidth(n) self.width = n end
+    function w:SetPoint(_, _, _, x) self.x = x end
+    function w:SetShown(s) self.shown = s end
+    function w:IsShown() return self.shown end
+    return w
+end
+QuestLogDummyText = Widget()
+function MakeButtons(prefix, count)
+    local list = {}
+    for i = 1, count do
+        local b = Widget()
+        local name = prefix .. i
+        function b:GetName() return name end
+        function b:GetID() return self.id or i end
+        b.tag, b.normalText, b.check = Widget(), Widget(), Widget()
+        _G[name], _G[name .. "Tag"], _G[name .. "NormalText"], _G[name .. "Check"] = b, b.tag, b.normalText, b.check
+        list[i] = b
+    end
+    return list
+end
+rows = MakeButtons("QuestLogTitle", 3)
+QuestLogListScrollFrame = {}
+function QuestLogTitleButton_OnEnter() end
+"""
+
+ERA = """
+version = 11509
+QUESTS_DISPLAYED = 3
+function FauxScrollFrame_GetOffset() return offset end
+function QuestLog_Update()
+    for i = 1, QUESTS_DISPLAYED do
+        local q = log[i + offset]
+        if q then
+            rows[i].isHeader = q.header
+            rows[i]:SetText("  " .. q.title)
+            rows[i].tag:SetText(q.tag or "")
+        end
+    end
+end
+"""
+
+MISTS = """
+version = 50504
+-- The same amounts as above, in codes.
+rewards[1] = { {47, 2}, {69, 2}, {72, 33}, {469, 2} }
+rewards[2] = { {21, 33}, {369, 28}, {87, -7} }
+resizes = 0
+function QuestLogTitleButton_Resize(b) resizes = resizes + 1 b.room = 299 - (b.tag.shown and b.tag:GetWidth() or 0) end
+local function Update()
+    for i = 1, 3 do
+        local q = log[i + offset]
+        if q then
+            rows[i].id = i + offset
+            rows[i].isHeader = q.header
+            if q.header then rows[i].tag:SetShown(false) end
+            rows[i].tag:SetText(q.tag or "")
+            if q.tag then rows[i].tag:SetShown(true) end
+            QuestLogTitleButton_Resize(rows[i])
+        end
+    end
+end
+QuestLog_Update = Update
+Scroll = Update -- the scroll frame's own copy
 """
 
 QUESTIE = r"""
@@ -96,9 +185,11 @@ QuestieLoader = { ImportModule = function(_, name) return modules[name] end }
 """
 
 
-def load(questie=False, saved=None):
+def load(questie=False, saved=None, game=""):
     lua = lua51.LuaRuntime(encoding="utf-8")
     lua.execute(GAME)
+    if game:
+        lua.execute(CLASSIC + game)
     if questie:
         lua.execute(QUESTIE)
     ns = lua.table()
@@ -175,6 +266,81 @@ def test_quest_giver_and_commands():
         assert(QRepDB.FACTION_LENGTH == 4 and QRepDB.SHOW_TOOLTIP == false)
         SlashCmdList.QREP("taglength x") SlashCmdList.QREP("") SlashCmdList.QREP("taglength -2")
         assert(QRepDB.FACTION_LENGTH == 0)
+    """)
+
+
+LOG = """
+    log = { { title = "Elwynn", header = true }, { title = "Elite", id = 1, tag = "(Elite)" }, { title = "Boat", id = 2 },
+            { title = "Nothing", id = 4 } }
+"""
+
+
+def test_classic_era_quest_log():
+    lua, _ = load(game=ERA)
+    lua.execute(LOG + """
+        QuestLog_Update()
+        assert(rows[1].tag.text == "")
+        assert(rows[2].tag.text == "(Elite) [Sto]" and rows[2].normalText.width == 260 - 130)
+        assert(rows[3].tag.text == "[Boo+]" and rows[3].check.x == 60 + 24)
+        SlashCmdList.QREP("taglength 5") assert(rows[3].tag.text == "[Booty+]")
+        offset = 1 QuestLog_Update()
+        assert(rows[1].tag.text == "(Elite) [Storm]" and rows[3].tag.text == "" and rows[3].normalText.width == 260)
+    """)
+
+
+def test_questlogex():
+    lua, _ = load(game=ERA)
+    lua.execute(LOG + """
+        QuestLogEx = { db = { global = { maxQuestsDisplayed = 4 } } }
+        QuestLogExListScrollFrame = {}
+        local wide = MakeButtons("QuestLogExTitle", 4)
+        QuestLog_Update()
+        assert(wide[2].tag.text == "[Sto]" and rows[2].tag.text == "(Elite) [Sto]")
+    """)
+
+
+def test_mists_quest_log():
+    lua, _ = load(game=MISTS)
+    lua.execute(LOG + """
+        for _, update in ipairs({ QuestLog_Update, Scroll, Scroll }) do
+            offset = 0 resizes = 0 update()
+            assert(rows[1].tag.text == "" and not rows[1].tag.shown and resizes == 5)
+            assert(rows[2].tag.text == "(Elite) [Sto]" and rows[2].room == 299 - 130)
+            assert(rows[3].tag.text == "[Boo+]" and rows[3].tag.shown)
+            offset = 1 update()
+            assert(rows[1].tag.text == "(Elite) [Sto]" and rows[1].tag.shown and not rows[3].tag.shown)
+        end
+        SlashCmdList.QREP("tl 0") assert(rows[1].tag.text == "(Elite) [Stormwind]")
+    """)
+
+
+def test_mists_amounts():
+    lua, ns = load(game=MISTS)
+    lua.execute("rewards = { { {72, 5}, {69, -6}, {47, 300} } }")
+    assert [(r.name, r.amount) for r in ns.GetRewards(1).values()] == [("Ironforge", 300), ("Stormwind", 250), ("Darnassus", -350)]
+
+
+def test_classic_tooltips():
+    for game in (ERA, MISTS):
+        lua, _ = load(game=game)
+        lua.execute(LOG + """
+            QuestLog_Update()
+            QuestLogTitleButton_OnEnter(rows[1]) assert(not GameTooltip.shown)
+            QuestLogTitleButton_OnEnter(rows[2])
+            assert(table.concat(GameTooltip.lines, "|") == "Elite| |Reputation:|Stormwind=+100|Ironforge=+25|Darnassus=+25")
+            GameTooltip:SetText("Party") QuestLogTitleButton_OnEnter(rows[2]) assert(GameTooltip.lines[1] == "Party" and #GameTooltip.lines == 6)
+            ItemRefTooltip:SetHyperlink("quest:1:10") assert(#ItemRefTooltip.lines == 5)
+            ItemRefTooltip:SetHyperlink("quest:1:10") assert(#ItemRefTooltip.lines == 5 and not ItemRefTooltip.shown)
+            ItemRefTooltip:SetHyperlink("item:1") assert(#ItemRefTooltip.lines == 5)
+            currentQuest = 1 Fire("QUEST_DETAIL") assert(output[2] == "Stormwind: +100")
+        """)
+
+
+def test_classic_with_questie():
+    lua, _ = load(questie=True, game=ERA)
+    lua.execute("""
+        ItemRefTooltip:SetHyperlink("quest:1:10") assert(#ItemRefTooltip.lines == 0)
+        modules.QuestieLink:CreateQuestTooltip("questie:1:0", ItemRefTooltip) assert(#ItemRefTooltip.lines == 5)
     """)
 
 

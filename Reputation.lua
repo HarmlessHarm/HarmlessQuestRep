@@ -1,6 +1,9 @@
 -- Which reputation a quest gives, and how to write it down.
--- The numbers come from the QuestieDB addon, which keeps up with WoW Forever.
+-- The numbers come from the QuestieDB addon, which has them for every version of the game.
 local addonName, ns = ...
+
+local gameVersion = select(4, GetBuildInfo())
+ns.isForever = gameVersion >= 16000 and gameVersion < 17000
 
 local db
 if GetLibQuestieDB then
@@ -18,6 +21,21 @@ local GROUPS = {
     [892] = true, -- Horde Forces
 }
 
+-- From Cataclysm on, QuestieDB has the game's code for an amount instead of the amount itself.
+-- 1 to 9 are the game's own codes, the rest are QuestieDB's. Amounts without a code are written as they are.
+local AMOUNTS = {
+    10, 25, 75, 150, 250, 350, 500, 1000, 5, 1400,
+    2000, 300, 60, 1500, 400, 275, 1800, 2600, 3000, 3300,
+    7000, 900, 540, 700, 999, 6000, 20, 50, 2850, 130,
+    200, 450, 100, 3750, 5000, 750, 1050,
+}
+
+local function Decode(amount)
+    if gameVersion < 40000 then return amount end
+    if amount < 0 then return -(AMOUNTS[-amount] or -amount) end
+    return AMOUNTS[amount] or amount
+end
+
 local fallbackNames
 -- The game only names some factions before you have met them. QuestieDB has a key for most, such as ARGENT_DAWN.
 local function FallbackName(factionID)
@@ -34,10 +52,14 @@ local function FallbackName(factionID)
 end
 
 local function FactionName(factionID)
-    local data = C_Reputation.GetFactionDataByID(factionID)
-    if data and data.name and data.name ~= "" then
-        return data.name
+    local name
+    if ns.isForever then
+        local data = C_Reputation.GetFactionDataByID(factionID)
+        name = data and data.name
+    else
+        name = GetFactionInfoByID(factionID)
     end
+    if name and name ~= "" then return name end
     return FallbackName(factionID)
 end
 
@@ -48,7 +70,7 @@ function ns.GetRewards(questID)
 
     local rewards = {}
     for index, pair in ipairs(pairsFromDB) do
-        local factionID, amount = pair[1], pair[2]
+        local factionID, amount = pair[1], Decode(pair[2])
         -- The game rounds towards zero: 6.25 is shown as 6.
         amount = amount < 0 and math.ceil(amount) or math.floor(amount)
         local name = not GROUPS[factionID] and amount ~= 0 and FactionName(factionID)

@@ -51,7 +51,7 @@ local function HookQuestie()
     end
 end
 
-function ns.HookTooltips()
+local function HookForever()
     EventRegistry:RegisterCallback("QuestMapLogTitleButton.OnEnter", function(_, _, questID)
         if AddRewards(GameTooltip, questID) then
             GameTooltip:Show() -- Makes the tooltip fit the new lines.
@@ -64,6 +64,37 @@ function ns.HookTooltips()
             AddRewards(tooltip, data.id)
         end
     end)
+end
 
+local function HookClassic()
+    hooksecurefunc("QuestLogTitleButton_OnEnter", function(button)
+        local title, questID = ns.GetQuestOnButton(button)
+        if not questID or not QRepDB.SHOW_TOOLTIP or not ns.GetRewards(questID) then return end
+        -- The game only has a tooltip here when you're in a group.
+        if not (GameTooltip:IsShown() and GameTooltip:IsOwned(button)) then
+            GameTooltip_SetDefaultAnchor(GameTooltip, button)
+            GameTooltip:SetText(title)
+        end
+        AddRewards(GameTooltip, questID)
+        GameTooltip:Show()
+    end)
+
+    hooksecurefunc(ItemRefTooltip, "SetHyperlink", function(tooltip, link)
+        -- Questie draws its own tooltip for these links. HookQuestie takes care of that one.
+        if Questie and Questie.started then return end
+        local questID = tonumber(link:match("^quest:(%d+)"))
+        -- Clicking the same link again closes the tooltip.
+        if questID and tooltip:IsShown() and AddRewards(tooltip, questID) then
+            tooltip:Show()
+        end
+    end)
+end
+
+function ns.HookTooltips()
+    if ns.isForever then
+        HookForever()
+    else
+        HookClassic()
+    end
     HookQuestie()
 end

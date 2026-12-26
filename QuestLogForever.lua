@@ -1,5 +1,6 @@
--- Adds the reputation tag to the quests in the quest log, next to the map.
+-- WoW Forever: adds the reputation tag to the quests in the quest log, next to the map.
 local _, ns = ...
+if not ns.isForever then return end
 
 local tagged = {} -- quest button -> the tag the game itself put there, such as "(Elite)", or false
 
