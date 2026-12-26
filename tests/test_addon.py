@@ -124,9 +124,18 @@ function QuestInfo_Display(template, parent)
         QuestInfoSpacerFrame:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -20)
     end
 end
-area = { Label = Widget() }
-QuestMapFrame = { DetailsFrame = { RewardsFrameContainer = { RewardsFrame = area } } }
-function QuestMapFrame.DetailsFrame:SetRewardsHeight(height) area.height = height area.Label:SetShown(xp[selectedQuest] ~= nil) end
+area = Widget()
+area.Label = Widget()
+details = {}
+container = Widget(details)
+container.RewardsFrame = area
+scroll = { offset = 0, range = 0, scripts = {} }
+function scroll:GetVerticalScroll() return self.offset end
+function scroll:GetVerticalScrollRange() return self.range end
+function scroll:HookScript(name, fn) self.scripts[name] = fn end
+details.RewardsFrameContainer, details.ScrollFrame = container, scroll
+QuestMapFrame = { DetailsFrame = details }
+function details:SetRewardsHeight(height) area.height = height container.height = height area.Label:SetShown(xp[selectedQuest] ~= nil) end
 function OpenQuest(id)
     selectedQuest = id
     QuestInfo_Display(QUEST_TEMPLATE_MAP_DETAILS, {})
@@ -305,6 +314,23 @@ def test_rewards_on_map():
         -- Nothing at all.
         xp = {} OpenQuest(4) assert(not f.shown and not area.Label.shown and area.height == 59)
         xp = { [1] = true } OpenQuest(1) assert(f.XPFrame.shown and f.height == 60 + 5 + 79)
+    """)
+
+
+def test_map_rewards_scroll():
+    lua, _ = load()
+    lua.execute("""
+        xp = { [1] = true, [4] = true }
+        local full = 60 + 5 + 79 + 62
+        OpenQuest(1) assert(container.height == full) -- all text fits
+        scroll.range = 200
+        OpenQuest(1) assert(container.height == 124)
+        scroll.offset = 150 scroll.scripts.OnVerticalScroll() assert(container.height == full - 50)
+        scroll.offset = 200 scroll.scripts.OnVerticalScroll() assert(container.height == full)
+        scroll.offset = 0
+        OpenQuest(4) assert(container.height == 60 + 62) -- no reputation: as the game made it
+        container.parent = {} -- moved by another addon
+        OpenQuest(1) assert(container.height == full)
     """)
 
 

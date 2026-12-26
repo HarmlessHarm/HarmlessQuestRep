@@ -23,6 +23,9 @@ local function GetTile(block, index)
     if not tile then
         tile = CreateFrame("Button", nil, block, block.template)
         tile:EnableMouse(false)
+        if block.template == "SmallItemButtonTemplate" then
+            tile.Name:SetWidth(96) -- The box has room for a little more than the template uses.
+        end
         tile.Icon:SetTexture("Interface\\AddOns\\HarmlessQuestRep\\Icon")
         if index == 1 then
             tile:SetPoint("TOPLEFT", block.header, "BOTTOMLEFT", 0, -SECTION_GAP)
@@ -118,6 +121,18 @@ local function AfterDisplay(template, parent)
     end
 end
 
+-- The rewards next to the map cover the end of the text, and slide up as you scroll down. The game only
+-- does that with two or more rows of its own rewards. With reputation there can be more rows than it knows of.
+local function FitContainer(details)
+    local container = details.RewardsFrameContainer
+    if not (MapQuestInfoRewardsFrame:IsShown() and blocks[MapQuestInfoRewardsFrame]:IsShown()) then return end
+    if container:GetParent() ~= details then return end -- An addon has moved it into the text.
+    local toScroll = details.ScrollFrame:GetVerticalScrollRange() - details.ScrollFrame:GetVerticalScroll()
+    local fullHeight = container.RewardsFrame:GetHeight()
+    -- 124 is the game's own minimum: the first row, and a hint that there is more.
+    container:SetHeight(math.min(fullHeight, math.max(124, fullHeight - toScroll)))
+end
+
 function ns.HookQuestLog()
     CreateBlock(MapQuestInfoRewardsFrame, "SmallItemButtonTemplate", 8)
     CreateBlock(QuestInfoRewardsFrame, "LargeItemButtonTemplate", 1)
@@ -125,10 +140,15 @@ function ns.HookQuestLog()
         hooksecurefunc(rewardsFrame, "SetHeight", AfterSetHeight)
     end
     hooksecurefunc("QuestInfo_Display", AfterDisplay)
+
+    local details = QuestMapFrame.DetailsFrame
     -- The game leaves out the "Rewards" title when it has no rewards of its own.
-    hooksecurefunc(QuestMapFrame.DetailsFrame, "SetRewardsHeight", function(details)
+    hooksecurefunc(details, "SetRewardsHeight", function()
         if MapQuestInfoRewardsFrame:IsShown() then
             details.RewardsFrameContainer.RewardsFrame.Label:Show()
         end
+        FitContainer(details)
     end)
+    details.ScrollFrame:HookScript("OnVerticalScroll", function() FitContainer(details) end)
+    details.ScrollFrame:HookScript("OnScrollRangeChanged", function() FitContainer(details) end)
 end
