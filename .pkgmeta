@@ -1,0 +1,20 @@
+# Read by CurseForge's packager when a tag is pushed. Release steps: CLAUDE.md.
+package-as: HarmlessQuestRep
+
+# Everything in the repo ships unless it is listed here.
+ignore:
+  - CLAUDE.md
+  - README.md
+  - icon
+  - package.py
+  - tests
+
+required-dependencies:
+  - questiedb
+
+optional-dependencies:
+  - questie
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
